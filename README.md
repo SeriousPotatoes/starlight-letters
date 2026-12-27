@@ -1,13 +1,22 @@
 # Starlight Letters
 
-Write a letter to someone you love, get a link, and send it. It opens in a sky of stars that gather into a heart, then into their name.
+Make a little universe for someone you love, get a link, and send it.
 
 **[Write a letter →](https://seriouspotatoes.github.io/starlight-letters/)**
 
-![A night sky where the stars spell the name Mina, above the words Happy anniversary, Mina](preview.jpg)
+![Four scenes: the name Mina spelled in tiny bunnies, a galaxy of bunnies, a bouquet of roses, and a letter framed by flowers](preview.jpg)
+
+## What's inside
+
+- **A 3D galaxy of tiny bunnies** that turns into a heart, their name or "I love you"
+- **Hidden notes** in the glowing stars, up to five
+- **A tarot reading** that only deals good cards
+- **Flowers in a gift box:** roses, tulips or cherry blossoms
+- **A birthday cake** with candles to blow out, for birthdays
+- **Your letter** in a sealed envelope, with vines that grow around it
 
 - **Free, with no sign-up.** Write the letter, copy the link, send it.
-- **Little notes in the stars.** Hide up to five for them to find.
+- **Your choice.** Pick the colors and flowers, and leave out the tarot cards if you like.
 - **For any occasion.** Birthday, anniversary, Valentine's Day, thank you, missing them, or just because.
 
 ## Where your letter goes
@@ -24,4 +33,8 @@ It's plain HTML, CSS and JavaScript with nothing to install. Fork this repositor
 
 ## Credits
 
-Made by SeriousPotatoes with Claude's help. MIT license. The handwriting font is [Caveat](https://github.com/googlefonts/caveat), under the SIL Open Font License.
+Made by SeriousPotatoes with Claude's help. MIT license. 
+
+- **3D:** [three.js](https://threejs.org), MIT license
+- **Fonts:** Caveat, Cormorant Garamond and Nunito, SIL Open Font License
+- **Tarot cards:** the 1909 Rider–Waite deck, painted by Pamela Colman Smith, from public-domain scans on Wikimedia Commons
