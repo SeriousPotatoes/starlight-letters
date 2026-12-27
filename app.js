@@ -135,9 +135,16 @@ const PRESETS = {
   infinity: ["forever", () => [curve(90, t => { const a = t * Math.PI * 2, d = 1 + Math.sin(a) ** 2; return [32 + 26 * Math.cos(a) / d, 32 + 26 * Math.sin(a) * Math.cos(a) / d]; })]],
   smile: ["a smile", () => [ring(32, 32, 26, 0, Math.PI * 2, 80), [[23, 25]], [[41, 25]], ring(32, 34, 13, .35, Math.PI - .35, 30)]]
 };
+/* "Call it" follows the shape they pick, until they type a name of their own */
+let autoName = "";
 for (const [k, [label]] of Object.entries(PRESETS)) {
   const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.className = "quiet";
-  b.onclick = () => { strokes = PRESETS[k][1](); if (!$("drawName").value.trim()) $("drawName").value = label; paintPad(); changed(); };
+  b.onclick = () => {
+    strokes = PRESETS[k][1]();
+    const name = $("drawName").value;
+    if (!name.trim() || name === autoName) { $("drawName").value = autoName = label; }
+    paintPad(); changed();
+  };
   $("presets").append(b);
 }
 $("clearPad").onclick = () => { strokes = []; paintPad(); changed(); };
@@ -157,6 +164,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || "nu
 function restore() {
   const d = store.get(); if (!d || typeof d !== "object") return;
   for (const k of ["to", "from", "letter", "sign", "words", "opens", "drawName", "drawNote"]) if (typeof d[k] === "string") $(k).value = d[k];
+  if (Object.values(PRESETS).some(([label]) => label === d.drawName)) autoName = d.drawName;
   if (Object.hasOwn(SONG_NAMES, d.song)) $("song").value = d.song;
   if (typeof d.draw === "string") { strokes = Doodle.decode(d.draw); paintPad(); }
   if (Object.hasOwn(OCCASIONS, d.occasion)) $("occasion").value = d.occasion;
