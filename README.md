@@ -8,14 +8,17 @@ Make a little universe for someone you love, get a link, and send it.
 
 ## What's inside
 
-- **A 3D galaxy of tiny bunnies** that turns into a heart, their name or "I love you"
+- **A 3D galaxy of tiny bunnies** that turns into a heart, their name, or words you choose, like "I love you" or "marry me"
 - **Hidden notes** in the glowing stars, up to five
 - **A tarot reading** that only deals good cards
 - **Flowers in a gift box:** roses, tulips or cherry blossoms
 - **A birthday cake** with candles to blow out, for birthdays
-- **Your letter** in a sealed envelope, with vines that grow around it
+- **Your letter** in a sealed envelope, with vines that grow around it, signed the way you like ("forever yours")
+- **Clair de Lune** on a real piano while they explore, and soft harp notes when they tap things
+- **Keep it sealed until a date:** send it early, and they see a countdown until the day
 
 - **Free, with no sign-up.** Write the letter, copy the link, send it.
+- **Your draft is kept** in your own browser while you write, so a refresh won't lose it.
 - **Your choice.** Pick the colors and flowers, and leave out the tarot cards if you like.
 - **For any occasion.** Birthday, anniversary, Valentine's Day, thank you, missing them, or just because.
 
@@ -26,6 +29,8 @@ There's no database. The whole letter is packed into the part of the link after 
 **The letter isn't secret, though.** Anyone who has the link can read it, and it stays in your chat and browser history. Don't put passwords or anything sensitive in it, and remember that a link can't be taken back once it's sent.
 
 Long letters make long links, and some apps cut those off. The page warns you when that might happen.
+
+The sealed date is a surprise, not a lock: someone who knows how could still read the letter early.
 
 ## Run your own copy
 
@@ -38,3 +43,4 @@ Made by SeriousPotatoes with Claude's help. MIT license.
 - **3D:** [three.js](https://threejs.org), MIT license
 - **Fonts:** Caveat, Cormorant Garamond and Nunito, SIL Open Font License
 - **Tarot cards:** the 1909 Rider–Waite deck, painted by Pamela Colman Smith, from public-domain scans on Wikimedia Commons
+- **Music:** Debussy's *Clair de Lune*, played by Laurens Goedhart (2011), a public-domain recording from Wikimedia Commons

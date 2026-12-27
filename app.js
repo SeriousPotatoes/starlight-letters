@@ -2,17 +2,18 @@
 /* Starlight Letters: the whole letter lives in the part of the link after "#".
    Browsers never send that part to the web server. */
 
+/* label, greeting on the cover, and what the stars spell unless the sender picks something */
 const OCCASIONS = {
-  just: ["Just because", "I made you something"],
-  birthday: ["Birthday", "Happy birthday"],
-  anniversary: ["Anniversary", "Happy anniversary"],
-  valentine: ["Valentine's Day", "Happy Valentine's Day"],
-  miss: ["I miss you", "I miss you"],
-  thanks: ["Thank you", "Thank you for being you"]
+  just: ["Just because", "I made you something", "I love you"],
+  birthday: ["Birthday", "Happy birthday", "I love you"],
+  anniversary: ["Anniversary", "Happy anniversary", "I love you"],
+  valentine: ["Valentine's Day", "Happy Valentine's Day", "be mine"],
+  miss: ["I miss you", "I miss you", "I miss you"],
+  thanks: ["Thank you", "Thank you for being you", "thank you"]
 };
 const THEMES = { rose: "Rose", midnight: "Midnight", gold: "Gold" };
 const FLOWERS = { roses: "Red roses", tulips: "Tulips", blossom: "Cherry blossoms", none: "No flowers" };
-const LIMIT = { to: 24, from: 40, letter: 3000, note: 140, notes: 5, bytes: 60000 };
+const LIMIT = { to: 24, from: 40, letter: 3000, note: 140, notes: 5, words: 40, sign: 60, bytes: 60000 };
 
 /* ---------- letter <-> link ---------- */
 const toB64 = bytes => {
@@ -60,8 +61,12 @@ function clean(d) {
     theme: Object.hasOwn(THEMES, d.theme) ? d.theme : "rose",
     flowers: Object.hasOwn(FLOWERS, d.flowers) ? d.flowers : "roses",
     cards: d.cards !== false,
-    notes: (Array.isArray(d.notes) ? d.notes : []).slice(0, LIMIT.notes).map(n => text(n, LIMIT.note)).filter(Boolean)
+    notes: (Array.isArray(d.notes) ? d.notes : []).slice(0, LIMIT.notes).map(n => text(n, LIMIT.note)).filter(Boolean),
+    words: text(d.words, LIMIT.words), sign: text(d.sign, LIMIT.sign),
+    opens: typeof d.opens === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.opens) ? d.opens : ""
   };
+  /* leave out what wasn't used, so links stay short and older links read the same */
+  for (const k of ["words", "sign", "opens"]) if (!letter[k]) delete letter[k];
   if (!letter.to || !letter.letter) throw new Error("incomplete");
   return letter;
 }
@@ -86,12 +91,41 @@ for (let i = 1; i <= LIMIT.notes; i++) {
   if (i === 1) n.placeholder = "Your laugh. That's the whole note.";
   $("notes").append(n);
 }
-const draft = () => clean({
-  to: $("to").value, from: $("from").value, letter: $("letter").value,
+const fields = () => ({
+  to: $("to").value, from: $("from").value, letter: $("letter").value, sign: $("sign").value, words: $("words").value, opens: $("opens").value,
   occasion: $("occasion").value, theme, flowers: $("flowers").value, cards: $("cards").checked, notes: [...$("notes").children].map(n => n.value)
 });
-function changed() { unsaved = true; $("done").hidden = true; }
+const draft = () => clean(fields());
+
+/* the draft is kept in this browser only, so a refresh or a closed tab doesn't lose it */
+const KEY = "starlight-draft";
+let saveTimer = 0;
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } },
+  set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }, clear() { try { localStorage.removeItem(KEY); } catch {} } };
+function restore() {
+  const d = store.get(); if (!d || typeof d !== "object") return;
+  for (const k of ["to", "from", "letter", "sign", "words", "opens"]) if (typeof d[k] === "string") $(k).value = d[k];
+  if (Object.hasOwn(OCCASIONS, d.occasion)) $("occasion").value = d.occasion;
+  if (Object.hasOwn(FLOWERS, d.flowers)) $("flowers").value = d.flowers;
+  if (Object.hasOwn(THEMES, d.theme)) setTheme(d.theme);
+  if (typeof d.cards === "boolean") $("cards").checked = d.cards;
+  if (Array.isArray(d.notes)) [...$("notes").children].forEach((n, i) => { if (typeof d.notes[i] === "string") n.value = d.notes[i]; });
+  if (d.words || d.opens || (d.notes || []).some(Boolean)) for (const det of $("form").querySelectorAll("details")) det.open = true;
+}
+function hints() {
+  const n = $("letter").value.length;
+  $("count").textContent = n > LIMIT.letter * .8 ? `${LIMIT.letter - n} characters left` : "";
+  $("words").placeholder = OCCASIONS[$("occasion").value][2];
+}
+function changed() {
+  unsaved = true; $("done").hidden = true; hints();
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set(fields()), 400);
+}
 $("form").addEventListener("input", changed);
+$("reset").onclick = () => {
+  if ($("letter").value.trim() && !confirm("Start over? This clears the letter you're writing.")) return;
+  $("form").reset(); setTheme("rose"); store.clear(); unsaved = false; $("done").hidden = true; hints(); $("to").focus();
+};
 
 function ready() {
   for (const id of ["to", "from", "letter"]) $(id).setCustomValidity($(id).value.trim() ? "" : "Please fill this in.");
@@ -120,13 +154,12 @@ $("copy").onclick = async () => {
   }
 };
 $("share").onclick = () => navigator.share({ url: $("link").value }).then(() => { unsaved = false; }, () => {});
-$("preview").onclick = () => { if (ready()) { read(draft()); $("back").hidden = false; } };
+$("preview").onclick = () => { if (ready()) { read(draft(), true); $("back").hidden = false; } };
 $("back").onclick = () => { Letter.stop(); show("write"); };
-addEventListener("beforeunload", e => { if (unsaved && $("letter").value.trim()) e.preventDefault(); });
 
 /* ---------- which page to show ---------- */
 function show(id) { for (const m of ["write", "read", "broken"]) $(m).hidden = m !== id; scrollTo(0, 0); }
-function read(d) { setTheme(d.theme); show("read"); $("back").hidden = true; Letter.open(d, OCCASIONS[d.occasion][1]); }
+function read(d, preview = false) { setTheme(d.theme); show("read"); $("back").hidden = true; Letter.open(d, OCCASIONS[d.occasion][1], { words: d.words || OCCASIONS[d.occasion][2], preview }); }
 $("reply").onclick = $("fresh").onclick = () => { if (location.hash) location.hash = ""; else { Letter.stop(); show("write"); } };
 async function route() {
   const code = location.hash.slice(1);
@@ -136,4 +169,5 @@ async function route() {
 }
 addEventListener("hashchange", route);
 setTheme("rose");
+restore(); hints();
 route();

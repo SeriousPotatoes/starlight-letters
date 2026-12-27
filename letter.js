@@ -73,6 +73,13 @@ const Letter = (() => {
       x.globalCompositeOperation = "destination-out"; x.lineWidth = 14; x.lineJoin = "round"; x.stroke(crown); x.fill(crown);
       x.globalCompositeOperation = "source-over"; x.fill(crown);
     }, .11, 5);
+    /* "I love you" keeps its second line; anything long is split in two near the middle */
+    const lines = phrase => {
+      if (/^i love you$/i.test(phrase)) return [["I love you", 170], ["with my whole heart", 130]];
+      if (phrase.length <= 14 || !phrase.includes(" ")) return [[phrase, 190]];
+      const mid = phrase.length / 2, cut = [...phrase].reduce((best, ch, i) => ch === " " && Math.abs(i - mid) < Math.abs(best - mid) ? i : best, -1);
+      return [[phrase.slice(0, cut), 170], [phrase.slice(cut + 1), 170]];
+    };
     const words = lines => {                       // each line is shrunk to fit, then drawn in bunnies
       const W = 1150, x0 = canvas(8, 8).getContext("2d"), font = s => `700 ${s}px Caveat, cursive`;
       const sized = lines.map(([t, max]) => { x0.font = font(max); return [t, Math.min(max, max * (W - 40) / Math.max(1, x0.measureText(t).width))]; });
@@ -123,7 +130,7 @@ const Letter = (() => {
     new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; wake(); }).observe(hero);
 
     return {
-      start(d, buttons) {
+      start(d, buttons, phrase) {
         const pal = PALETTES[d.theme].map(c => new THREE.Color(c));
         for (let i = 0; i < N; i++) { pos.set(onSphere(60 + R() * 90), i * 3); const c = pal[R() * pal.length | 0]; col.set([c.r, c.g, c.b], i * 3); }
         geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
@@ -131,7 +138,7 @@ const Letter = (() => {
         T.name = T.love = T.day = T.heart;
         const mine = session;
         const ready = Promise.race([document.fonts.load("700 150px Caveat"), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
-        ready.then(() => { if (mine !== session) return; T.name = words([[d.to, 260]]); T.love = words([["I love you", 170], ["with my whole heart", 130]]); T.day = words([["happy", 170], ["birthday", 170]]); });
+        ready.then(() => { if (mine !== session) return; T.name = words([[d.to, 260]]); T.love = words(lines(phrase)); T.day = words([["happy", 170], ["birthday", 170]]); });
         resize(); wake();
       },
       open() { opened = true; },
@@ -145,7 +152,7 @@ const Letter = (() => {
     ["heart", "my heart", "This is roughly what you did to mine."],
     ["name", "you", "Written in the stars, where it belongs."],
     ["bunny", "a bunny", "The crown is yours, really."],
-    ["love", "the truth", "I didn't need the stars to tell me this one."]
+    ["love", "the truth", "I didn't need the stars to say it, but they wanted to."]
   ];
   let captionTimer = 0;
   function setShape(id, now) {
@@ -194,20 +201,17 @@ const Letter = (() => {
     src.connect(soft).connect(g).connect(ac.destination); src.start(at);
   }
   const chime = (notes, gap, vol) => { if (audio()) notes.forEach((n, i) => pluck(n, ac.currentTime + .02 + i * gap, vol * (1 - i / (notes.length * 1.6)))); };
-  /* a slow waltz of broken chords; the top notes wander so it never repeats exactly */
-  const CHORDS = [[49, 56, 61, 65], [46, 53, 58, 61], [42, 54, 58, 61], [44, 56, 60, 63]], TOP = [73, 75, 77, 80, 82];
-  function bar(i) {
-    if (!playing || !audio()) return;
-    const c = CHORDS[i % 4], t = ac.currentTime + .05, beat = .42;
-    [0, 1, 2, 3, 2, 1].forEach((k, n) => pluck(c[k], t + n * beat, n ? .13 : .2));
-    if (R() < .8) pluck(TOP[R() * 5 | 0], t + beat * (R() < .5 ? 0 : 2), .15);
-    if (R() < .5) pluck(TOP[R() * 5 | 0], t + beat * 4, .12);
-    tune = setTimeout(bar, beat * 6000, i + 1);
-  }
+  /* the song: Debussy's Clair de Lune on a real piano (a public-domain recording), faded in and out */
+  const song = new Audio("clair-de-lune.mp3"); song.loop = true; song.preload = "none"; song.volume = 0;
+  const fadeTo = (v, ms, done) => {
+    clearInterval(tune); const from = song.volume, t0 = performance.now();
+    tune = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); song.volume = from + (v - from) * k; if (k >= 1) { clearInterval(tune); done?.(); } }, 50);
+  };
   function music(on) {
-    clearTimeout(tune); playing = on;
-    $("music").textContent = on ? "pause music" : "play music"; $("music").setAttribute("aria-pressed", on);
-    if (on) bar(0);
+    playing = on;
+    $("music").textContent = on ? "pause our song" : "play our song"; $("music").setAttribute("aria-pressed", on);
+    if (on) { song.play().then(() => fadeTo(.7, 3000), () => music(false)); }
+    else fadeTo(0, 700, () => song.pause());
   }
   $("music").addEventListener("click", () => music(!playing));
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) music(false); });
@@ -433,7 +437,31 @@ const Letter = (() => {
   $("rainBtn").addEventListener("click", () => { rain(220); $("rainBtn").textContent = "I love you, " + letter.to; });
   if (!reduce) $("petals").innerHTML = Array.from({ length: innerWidth < 700 ? 7 : 12 }, () => `<i style="left:${(R() * 100).toFixed(1)}%;--s:${(9 + R() * 8).toFixed(1)}px;--d:${(16 + R() * 14).toFixed(1)}s;--w:${(-R() * 30).toFixed(1)}s;--x1:${((R() - .5) * 90).toFixed(0)}px;--x2:${((R() - .5) * 90).toFixed(0)}px"></i>`).join("");
 
+  /* a soft little pluck whenever they tap something (the gift and envelope have their own tunes) */
+  $("read").addEventListener("click", e => {
+    const b = e.target.closest("button,[role=button]");
+    if (!b || b.id === "gift" || b.id === "env" || b.id === "open" || b.disabled || !audio()) return;
+    const n = [84, 86, 88, 91, 93][R() * 5 | 0]; pluck(n, ac.currentTime + .01, .26); if (R() < .5) pluck(n + 7, ac.currentTime + .07, .12);
+  }, true);
+
   /* ---------- opening a letter ---------- */
+  /* a letter can stay sealed until a day the sender picked; it is a surprise, not a lock */
+  let waitTimer = 0;
+  const today = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
+  const until = ymd => { const [y, m, d] = ymd.split("-").map(Number), ms = new Date(y, m - 1, d) - new Date(); return ms; };
+  function sealed(d, preview) {
+    clearInterval(waitTimer);
+    const wait = $("wait"), btn = $("open");
+    const tick = () => {
+      const ms = d.opens && !preview ? until(d.opens) : 0;
+      if (ms <= 0) { wait.hidden = true; btn.disabled = false; btn.textContent = "open it"; $("read").classList.remove("sealed"); clearInterval(waitTimer); return; }
+      const days = Math.floor(ms / 864e5), hours = Math.floor(ms / 36e5) % 24, mins = Math.max(1, Math.floor(ms / 6e4) % 60);
+      const [y, m, dd] = d.opens.split("-").map(Number), when = new Date(y, m - 1, dd).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+      wait.textContent = `this one opens on ${when}. ` + (days ? `${days} day${days === 1 ? "" : "s"} and ${hours} hour${hours === 1 ? "" : "s"} to go.` : hours ? `${hours} hour${hours === 1 ? "" : "s"} and ${mins} minute${mins === 1 ? "" : "s"} to go.` : `${mins} minute${mins === 1 ? "" : "s"} to go.`);
+      wait.hidden = false; btn.disabled = true; btn.textContent = "not yet"; $("read").classList.add("sealed");
+    };
+    tick(); waitTimer = setInterval(tick, 30000);
+  }
   $("open").addEventListener("click", () => {
     $("gate").classList.add("gone"); mem.inert = false; music(true); sky?.open();
     setShape(letter.occasion === "birthday" ? "day" : "galaxy", true);
@@ -441,9 +469,9 @@ const Letter = (() => {
     const mine = session; setTimeout(() => { if (mine === session) $("gate").hidden = true; }, reduce ? 0 : 1300);
   });
 
-  function stop() { session++; music(false); sky?.stop(); garden.clear(); falling = []; grown = false; clearTimeout(captionTimer); }
-  function open(d, greeting) {
-    stop(); letter = d;
+  function stop() { session++; music(false); sky?.stop(); garden.clear(); falling = []; grown = false; clearTimeout(captionTimer); clearInterval(waitTimer); }
+  function open(d, greeting, opts = {}) {
+    stop(); letter = d; sealed(d, opts.preview);
     const birthday = d.occasion === "birthday", from = d.from || "someone who loves you";
     $("gateText").textContent = `${greeting}, ${d.to}`;
     $("gate").hidden = false; $("gate").classList.remove("gone");
@@ -456,9 +484,9 @@ const Letter = (() => {
     $("garden").hidden = d.flowers === "none"; gift.classList.remove("open"); gift.hidden = false; $("vase").hidden = true;
     $("cake").hidden = !birthday; $("cakeT").textContent = "Happy birthday, " + d.to; $("cakeArt").classList.remove("out"); $("blow").textContent = "make a wish, then blow"; $("wish").textContent = "";
     env.classList.remove("open", "gone"); env.hidden = false; paper.hidden = $("after").hidden = true; vines.replaceChildren(); vines.classList.remove("grow");
-    $("sheet").textContent = $("dear").textContent = `Dear ${d.to},`; $("body").textContent = d.letter; $("sig").textContent = from;
+    $("sheet").textContent = $("dear").textContent = `Dear ${d.to},`; $("body").textContent = d.letter; $("sig").textContent = d.sign ? `${d.sign.replace(/,$/, "")},\n${from}` : from;
     $("rainBtn").textContent = "one last thing"; $("foot").textContent = `made for ${d.to}, by ${from}`;
-    sky?.start(d, stars); scrollTo(0, 0);
+    sky?.start(d, stars, opts.words || "I love you"); scrollTo(0, 0);
   }
   return { open, stop };
 })();
