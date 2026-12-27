@@ -223,3 +223,9 @@ button.quiet:hover{background:rgba(255,255,255,.06)}
 .padhint{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:28px;color:var(--soft);opacity:.6;pointer-events:none}
 .padacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px}
 .padacts .hint{margin:0}
+/* music credits */
+.credits{margin-top:14px;font-size:13px!important;line-height:1.5;color:var(--soft);opacity:.85}
+.credits a,.songcredit a{color:inherit}
+.songcredit{margin:0;padding:0 16px 22px;background:var(--deep);text-align:center;font-size:13px;color:var(--soft);opacity:.8}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.presets button{border:1.5px solid rgba(255,182,213,.35);font-size:21px;padding:4px 14px;min-height:42px}

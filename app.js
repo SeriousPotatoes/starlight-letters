@@ -14,7 +14,7 @@ const OCCASIONS = {
 const THEMES = { rose: "Rose", midnight: "Midnight", gold: "Gold" };
 const FLOWERS = { roses: "Red roses", tulips: "Tulips", blossom: "Cherry blossoms", none: "No flowers" };
 const SONG_NAMES = { clair: "Clair de Lune (Debussy)", gymno: "Gymnopédie No. 1 (Satie)", nocturne: "Nocturne Op. 9 No. 2 (Chopin)", none: "No music" };
-const LIMIT = { to: 24, from: 40, letter: 3000, note: 140, notes: 5, words: 40, sign: 60, drawName: 20, points: 600, bytes: 60000 };
+const LIMIT = { to: 24, from: 40, letter: 3000, note: 140, notes: 5, words: 40, sign: 60, drawName: 20, drawNote: 120, points: 600, bytes: 60000 };
 
 /* ---------- letter <-> link ---------- */
 const toB64 = bytes => {
@@ -66,13 +66,13 @@ function clean(d) {
     words: text(d.words, LIMIT.words), sign: text(d.sign, LIMIT.sign),
     song: Object.hasOwn(SONG_NAMES, d.song) ? d.song : "clair",
     draw: typeof d.draw === "string" && /^[A-Za-z0-9_.-]{1,1400}$/.test(d.draw) ? d.draw : "",
-    drawName: text(d.drawName, LIMIT.drawName),
+    drawName: text(d.drawName, LIMIT.drawName), drawNote: text(d.drawNote, LIMIT.drawNote),
     opens: typeof d.opens === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.opens) ? d.opens : ""
   };
   /* leave out what wasn't used, so links stay short and older links read the same */
-  if (!letter.draw) letter.drawName = "";
+  if (!letter.draw) letter.drawName = letter.drawNote = "";
   if (letter.song === "clair") delete letter.song;
-  for (const k of ["words", "sign", "opens", "draw", "drawName"]) if (!letter[k]) delete letter[k];
+  for (const k of ["words", "sign", "opens", "draw", "drawName", "drawNote"]) if (!letter[k]) delete letter[k];
   if (!letter.to || !letter.letter) throw new Error("incomplete");
   return letter;
 }
@@ -123,11 +123,28 @@ pad.addEventListener("pointermove", e => {
 });
 for (const n of ["pointerup", "pointercancel"]) pad.addEventListener(n, () => { if (drawing) { drawing = null; changed(); } });
 $("undo").onclick = () => { strokes.pop(); paintPad(); changed(); };
+
+/* ready-made shapes for anyone who'd rather not draw: points on the same 64 by 64 grid */
+const curve = (n, f) => { const out = []; for (let i = 0; i <= n; i++) { const [x, y] = f(i / n); const p = [Math.round(Math.max(0, Math.min(63, x))), Math.round(Math.max(0, Math.min(63, y)))], q = out[out.length - 1]; if (!q || q[0] !== p[0] || q[1] !== p[1]) out.push(p); } return out; };
+const ring = (cx, cy, r, a0 = 0, a1 = Math.PI * 2, n = 60) => curve(n, t => { const a = a0 + (a1 - a0) * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const PRESETS = {
+  heart: ["a heart", () => [curve(80, t => { const a = t * Math.PI * 2; return [32 + 1.55 * 16 * Math.sin(a) ** 3, 30 - 1.55 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; })]],
+  star: ["a star", () => [curve(10, t => { const k = Math.round(t * 10), a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 11 : 27; return [32 + Math.cos(a) * r, 34 + Math.sin(a) * r]; }).concat([[32, 7]])]],
+  moon: ["the moon", () => [ring(32, 32, 24, -1.1, -Math.PI * 2 + 1.1, 70).concat(ring(52, 32, 23.3, 1.97, Math.PI * 2 - 1.97, 60))]],
+  flower: ["a flower", () => [...Array.from({ length: 5 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI * 2 / 5; return ring(32 + Math.cos(a) * 13, 26 + Math.sin(a) * 13, 8, 0, Math.PI * 2, 30); }), ring(32, 26, 5, 0, Math.PI * 2, 20), curve(20, t => [32, 39 + t * 22]), curve(16, t => [32 - t * 10, 52 - Math.sin(t * Math.PI) * 6 - t * 2])]],
+  infinity: ["forever", () => [curve(90, t => { const a = t * Math.PI * 2, d = 1 + Math.sin(a) ** 2; return [32 + 26 * Math.cos(a) / d, 32 + 26 * Math.sin(a) * Math.cos(a) / d]; })]],
+  smile: ["a smile", () => [ring(32, 32, 26, 0, Math.PI * 2, 80), [[23, 25]], [[41, 25]], ring(32, 34, 13, .35, Math.PI - .35, 30)]]
+};
+for (const [k, [label]] of Object.entries(PRESETS)) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.className = "quiet";
+  b.onclick = () => { strokes = PRESETS[k][1](); if (!$("drawName").value.trim()) $("drawName").value = label; paintPad(); changed(); };
+  $("presets").append(b);
+}
 $("clearPad").onclick = () => { strokes = []; paintPad(); changed(); };
 
 const fields = () => ({
   to: $("to").value, from: $("from").value, letter: $("letter").value, sign: $("sign").value, words: $("words").value, opens: $("opens").value,
-  song: $("song").value, draw: Doodle.encode(strokes), drawName: $("drawName").value,
+  song: $("song").value, draw: Doodle.encode(strokes), drawName: $("drawName").value, drawNote: $("drawNote").value,
   occasion: $("occasion").value, theme, flowers: $("flowers").value, cards: $("cards").checked, notes: [...$("notes").children].map(n => n.value)
 });
 const draft = () => clean(fields());
@@ -139,7 +156,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || "nu
   set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }, clear() { try { localStorage.removeItem(KEY); } catch {} } };
 function restore() {
   const d = store.get(); if (!d || typeof d !== "object") return;
-  for (const k of ["to", "from", "letter", "sign", "words", "opens", "drawName"]) if (typeof d[k] === "string") $(k).value = d[k];
+  for (const k of ["to", "from", "letter", "sign", "words", "opens", "drawName", "drawNote"]) if (typeof d[k] === "string") $(k).value = d[k];
   if (Object.hasOwn(SONG_NAMES, d.song)) $("song").value = d.song;
   if (typeof d.draw === "string") { strokes = Doodle.decode(d.draw); paintPad(); }
   if (Object.hasOwn(OCCASIONS, d.occasion)) $("occasion").value = d.occasion;
@@ -159,9 +176,9 @@ function changed() {
   clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set(fields()), 400);
 }
 $("form").addEventListener("input", changed);
-$("reset").onclick = () => {
+$("startOver").onclick = () => {
   if ($("letter").value.trim() && !confirm("Start over? This clears the letter you're writing.")) return;
-  $("form").reset(); setTheme("rose"); strokes = []; paintPad(); store.clear(); unsaved = false; $("done").hidden = true; hints(); $("to").focus();
+  clearTimeout(saveTimer); $("form").reset(); setTheme("rose"); strokes = []; paintPad(); store.clear(); unsaved = false; $("done").hidden = true; hints(); $("to").focus();
 };
 
 function ready() {

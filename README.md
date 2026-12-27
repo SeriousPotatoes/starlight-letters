@@ -43,7 +43,6 @@ Made by SeriousPotatoes with Claude's help. MIT license.
 - **3D:** [three.js](https://threejs.org), MIT license
 - **Fonts:** Caveat, Cormorant Garamond and Nunito, SIL Open Font License
 - **Tarot cards:** the 1909 Rider–Waite deck, painted by Pamela Colman Smith, from public-domain scans on Wikimedia Commons
-- **Music**, all public-domain recordings from Wikimedia Commons:
-  - Debussy, *Clair de Lune*, played by Laurens Goedhart (2011)
-  - Satie, *Gymnopédie No. 1*, played by Robin Alciatore
-  - Chopin, *Nocturne Op. 9 No. 2*, played by Frank Levy
+- **Music:**
+  - Debussy, *Clair de Lune*, played by Laurens Goedhart (2011). [Recording on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg), licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Converted to MP3 for this site.
+  - Satie, *Gymnopédie No. 1*, played by Robin Alciatore, and Chopin, *Nocturne Op. 9 No. 2*, played by Frank Levy. Both public-domain recordings from [Musopen](https://musopen.org), found on Wikimedia Commons, converted to MP3.

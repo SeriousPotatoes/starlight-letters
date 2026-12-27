@@ -52,7 +52,11 @@
       <p class="hint">A heart, a doodle, your initials, anything. The bunny stars will gather into your drawing.</p>
       <div class="pad"><canvas id="pad" width="320" height="320" role="img" aria-label="Drawing pad. Draw with your finger or mouse."></canvas><p class="padhint hand" id="padHint">draw here</p></div>
       <div class="padacts"><button type="button" id="undo" class="quiet">undo</button><button type="button" id="clearPad" class="quiet">clear</button><span class="hint" id="padNote" aria-live="polite"></span></div>
+      <p class="hint">Rather not draw? Pick one, then add to it if you like:</p>
+      <div class="presets" id="presets" role="group" aria-label="Ready-made shapes"></div>
       <label>Call it<input id="drawName" maxlength="20" placeholder="something I drew"></label>
+      <label>A note to go with it <span class="opt">(optional)</span><input id="drawNote" maxlength="120" placeholder="I drew this myself, just for you."></label>
+      <p class="hint">It shows under the stars when they gather into your drawing.</p>
     </details>
     <label>Flowers<select id="flowers"></select></label>
     <label>Music<select id="song"></select></label>
@@ -61,7 +65,7 @@
     <div class="acts">
       <button type="submit" class="solid">make my link</button>
       <button type="button" id="preview">preview</button>
-      <button type="button" id="reset" class="quiet">start over</button>
+      <button type="button" id="startOver" class="quiet">start over</button>
     </div>
     <p class="hint" id="saved">Your draft is saved on this device only, so you can come back to it.</p>
   </form>
@@ -76,7 +80,8 @@
     <p class="hint" id="long" hidden>This is a long link, and some apps cut long links off. Send it to yourself first to check.</p>
     <p class="hint">If you change the letter, make a new link. Links you already sent can't be changed or taken back.</p>
   </section>
-  <footer><p>The letter is stored in the link itself, not on a server. <b>Anyone who has the link can read it</b>, so don't put passwords or other secrets in it.</p></footer>
+  <footer><p>The letter is stored in the link itself, not on a server. <b>Anyone who has the link can read it</b>, so don't put passwords or other secrets in it.</p>
+  <p class="credits">Music: <a href="https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg" rel="noopener">Clair de Lune</a> played by Laurens Goedhart, <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">CC BY 3.0</a>, converted to MP3. Gymnopédie No. 1 (Robin Alciatore) and Nocturne Op. 9 No. 2 (Frank Levy) are public-domain recordings from <a href="https://musopen.org" rel="noopener">Musopen</a>. Tarot cards: Pamela Colman Smith, 1909.</p></footer>
 </main>
 
 <main id="read" hidden>
@@ -172,6 +177,7 @@
   </div>
 </section>
 <footer class="hand" id="foot"></footer>
+<p class="songcredit" id="songCredit"></p>
 <canvas id="rain" aria-hidden="true"></canvas>
 <div id="petals" aria-hidden="true"></div>
 <button type="button" id="back" class="solid" hidden>← back to editing</button>

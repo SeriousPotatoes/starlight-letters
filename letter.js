@@ -17,6 +17,12 @@ const Doodle = (() => {
   };
 })();
 const SONGS = { clair: "clair-de-lune.mp3", gymno: "gymnopedie.mp3", nocturne: "nocturne.mp3" };
+/* who played each song; Clair de Lune is CC BY 3.0, so it must be credited wherever it plays */
+const SONG_CREDITS = {
+  clair: ["Clair de Lune, played by Laurens Goedhart", "https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg", "CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/", ", converted to MP3"],
+  gymno: ["Gymnopédie No. 1, played by Robin Alciatore", "https://musopen.org", "public domain, via Musopen", "https://musopen.org", ""],
+  nocturne: ["Nocturne Op. 9 No. 2, played by Frank Levy", "https://musopen.org", "public domain, via Musopen", "https://musopen.org", ""]
+};
 
 const Letter = (() => {
   const R = Math.random, TAU = Math.PI * 2;
@@ -103,9 +109,10 @@ const Letter = (() => {
     /* "I love you" keeps its second line; anything long is split in two near the middle */
     const lines = phrase => {
       if (/^i love you$/i.test(phrase)) return [["I love you", 170], ["with my whole heart", 130]];
-      if (phrase.length <= 14 || !phrase.includes(" ")) return [[phrase, 190]];
-      const mid = phrase.length / 2, cut = [...phrase].reduce((best, ch, i) => ch === " " && Math.abs(i - mid) < Math.abs(best - mid) ? i : best, -1);
-      return [[phrase.slice(0, cut), 170], [phrase.slice(cut + 1), 170]];
+      const ch = [...phrase];
+      if (ch.length <= 14 || !ch.includes(" ")) return [[phrase, 190]];
+      const mid = ch.length / 2, cut = ch.reduce((best, c, i) => c === " " && Math.abs(i - mid) < Math.abs(best - mid) ? i : best, -1);
+      return [[ch.slice(0, cut).join(""), 170], [ch.slice(cut + 1).join(""), 170]];
     };
     const words = lines => {                       // each line is shrunk to fit, then drawn in bunnies
       const W = 1150, x0 = canvas(8, 8).getContext("2d"), font = s => `700 ${s}px Caveat, cursive`;
@@ -192,7 +199,7 @@ const Letter = (() => {
   }
   const shapeList = () => {
     const list = letter.occasion === "birthday" ? [SHAPES[0], ["day", "today", "The stars wanted to say it too."], ...SHAPES.slice(1)] : [...SHAPES];
-    if (letter.draw && sky) list.splice(list.findIndex(s => s[0] === "heart") + 1, 0, ["drawing", letter.drawName || "something I drew", "I drew this myself, just for you."]);
+    if (letter.draw && sky) list.splice(list.findIndex(s => s[0] === "heart") + 1, 0, ["drawing", letter.drawName || "something I drew", letter.drawNote || "I drew this myself, just for you."]);
     return list;
   };
 
@@ -507,6 +514,12 @@ const Letter = (() => {
     stop(); letter = d; sealed(d, opts.preview);
     const file = SONGS[d.song || "clair"]; if (file) { if (!song.src.endsWith(file)) song.src = file; } else song.removeAttribute("src");
     $("music").hidden = !file;
+    const credit = SONG_CREDITS[d.song || "clair"], sc = $("songCredit");
+    sc.replaceChildren();
+    if (credit && file) {
+      const link = (text, href) => { const a = document.createElement("a"); a.textContent = text; a.href = href; a.rel = "noopener"; return a; };
+      sc.append("Music: ", link(credit[0], credit[1]), " (", link(credit[2], credit[3]), ")" + credit[4] + ".");
+    }
     const birthday = d.occasion === "birthday", from = d.from || "someone who loves you";
     $("gateText").textContent = `${greeting}, ${d.to}`;
     $("gate").hidden = false; $("gate").classList.remove("gone");
