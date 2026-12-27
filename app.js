@@ -13,7 +13,8 @@ const OCCASIONS = {
 };
 const THEMES = { rose: "Rose", midnight: "Midnight", gold: "Gold" };
 const FLOWERS = { roses: "Red roses", tulips: "Tulips", blossom: "Cherry blossoms", none: "No flowers" };
-const LIMIT = { to: 24, from: 40, letter: 3000, note: 140, notes: 5, words: 40, sign: 60, bytes: 60000 };
+const SONG_NAMES = { clair: "Clair de Lune (Debussy)", gymno: "Gymnopédie No. 1 (Satie)", nocturne: "Nocturne Op. 9 No. 2 (Chopin)", none: "No music" };
+const LIMIT = { to: 24, from: 40, letter: 3000, note: 140, notes: 5, words: 40, sign: 60, drawName: 20, points: 600, bytes: 60000 };
 
 /* ---------- letter <-> link ---------- */
 const toB64 = bytes => {
@@ -63,10 +64,15 @@ function clean(d) {
     cards: d.cards !== false,
     notes: (Array.isArray(d.notes) ? d.notes : []).slice(0, LIMIT.notes).map(n => text(n, LIMIT.note)).filter(Boolean),
     words: text(d.words, LIMIT.words), sign: text(d.sign, LIMIT.sign),
+    song: Object.hasOwn(SONG_NAMES, d.song) ? d.song : "clair",
+    draw: typeof d.draw === "string" && /^[A-Za-z0-9_.-]{1,1400}$/.test(d.draw) ? d.draw : "",
+    drawName: text(d.drawName, LIMIT.drawName),
     opens: typeof d.opens === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.opens) ? d.opens : ""
   };
   /* leave out what wasn't used, so links stay short and older links read the same */
-  for (const k of ["words", "sign", "opens"]) if (!letter[k]) delete letter[k];
+  if (!letter.draw) letter.drawName = "";
+  if (letter.song === "clair") delete letter.song;
+  for (const k of ["words", "sign", "opens", "draw", "drawName"]) if (!letter[k]) delete letter[k];
   if (!letter.to || !letter.letter) throw new Error("incomplete");
   return letter;
 }
@@ -79,10 +85,11 @@ function setTheme(t) {
 }
 for (const [k, [label]] of Object.entries(OCCASIONS)) $("occasion").add(new Option(label, k));
 for (const [k, label] of Object.entries(FLOWERS)) $("flowers").add(new Option(label, k));
+for (const [k, label] of Object.entries(SONG_NAMES)) $("song").add(new Option(label, k));
 for (const [k, label] of Object.entries(THEMES)) {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = label; b.dataset.t = k;
-  b.onclick = () => { setTheme(k); changed(); };
+  b.onclick = () => { setTheme(k); changed(); paintPad(); };
   $("themes").append(b);
 }
 for (let i = 1; i <= LIMIT.notes; i++) {
@@ -91,8 +98,36 @@ for (let i = 1; i <= LIMIT.notes; i++) {
   if (i === 1) n.placeholder = "Your laugh. That's the whole note.";
   $("notes").append(n);
 }
+/* ---------- the drawing pad: strokes on a 64 by 64 grid ---------- */
+const pad = $("pad"), pen = pad.getContext("2d");
+pad.width = pad.height = 640;
+let strokes = [], drawing = null;
+const padCount = () => strokes.reduce((a, s) => a + s.length, 0);
+function paintPad() {
+  const r = pad.width / 64; pen.clearRect(0, 0, pad.width, pad.height);
+  pen.strokeStyle = pen.fillStyle = getComputedStyle(document.body).getPropertyValue("--pink").trim() || "#ffb6d5";
+  pen.lineWidth = r * 1.6; pen.lineCap = pen.lineJoin = "round";
+  for (const s of strokes) {
+    if (s.length === 1) { pen.beginPath(); pen.arc((s[0][0] + .5) * r, (s[0][1] + .5) * r, r * .9, 0, 7); pen.fill(); continue; }
+    pen.beginPath(); s.forEach(([x, y], i) => i ? pen.lineTo((x + .5) * r, (y + .5) * r) : pen.moveTo((x + .5) * r, (y + .5) * r)); pen.stroke();
+  }
+  $("padHint").hidden = strokes.length > 0;
+  $("padNote").textContent = padCount() >= LIMIT.points ? "That's plenty of drawing for the stars." : "";
+}
+const gridAt = e => { const b = pad.getBoundingClientRect(); return [Math.max(0, Math.min(63, Math.floor((e.clientX - b.left) / b.width * 64))), Math.max(0, Math.min(63, Math.floor((e.clientY - b.top) / b.height * 64)))]; };
+pad.addEventListener("pointerdown", e => { if (padCount() >= LIMIT.points) return; pad.setPointerCapture(e.pointerId); drawing = [gridAt(e)]; strokes.push(drawing); paintPad(); });
+pad.addEventListener("pointermove", e => {
+  if (!drawing || padCount() >= LIMIT.points) return;
+  const p = gridAt(e), q = drawing[drawing.length - 1];
+  if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) >= 1) { drawing.push(p); paintPad(); }
+});
+for (const n of ["pointerup", "pointercancel"]) pad.addEventListener(n, () => { if (drawing) { drawing = null; changed(); } });
+$("undo").onclick = () => { strokes.pop(); paintPad(); changed(); };
+$("clearPad").onclick = () => { strokes = []; paintPad(); changed(); };
+
 const fields = () => ({
   to: $("to").value, from: $("from").value, letter: $("letter").value, sign: $("sign").value, words: $("words").value, opens: $("opens").value,
+  song: $("song").value, draw: Doodle.encode(strokes), drawName: $("drawName").value,
   occasion: $("occasion").value, theme, flowers: $("flowers").value, cards: $("cards").checked, notes: [...$("notes").children].map(n => n.value)
 });
 const draft = () => clean(fields());
@@ -104,13 +139,15 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || "nu
   set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }, clear() { try { localStorage.removeItem(KEY); } catch {} } };
 function restore() {
   const d = store.get(); if (!d || typeof d !== "object") return;
-  for (const k of ["to", "from", "letter", "sign", "words", "opens"]) if (typeof d[k] === "string") $(k).value = d[k];
+  for (const k of ["to", "from", "letter", "sign", "words", "opens", "drawName"]) if (typeof d[k] === "string") $(k).value = d[k];
+  if (Object.hasOwn(SONG_NAMES, d.song)) $("song").value = d.song;
+  if (typeof d.draw === "string") { strokes = Doodle.decode(d.draw); paintPad(); }
   if (Object.hasOwn(OCCASIONS, d.occasion)) $("occasion").value = d.occasion;
   if (Object.hasOwn(FLOWERS, d.flowers)) $("flowers").value = d.flowers;
   if (Object.hasOwn(THEMES, d.theme)) setTheme(d.theme);
   if (typeof d.cards === "boolean") $("cards").checked = d.cards;
   if (Array.isArray(d.notes)) [...$("notes").children].forEach((n, i) => { if (typeof d.notes[i] === "string") n.value = d.notes[i]; });
-  if (d.words || d.opens || (d.notes || []).some(Boolean)) for (const det of $("form").querySelectorAll("details")) det.open = true;
+  if (d.words || d.opens || d.draw || (d.notes || []).some(Boolean)) for (const det of $("form").querySelectorAll("details")) det.open = true;
 }
 function hints() {
   const n = $("letter").value.length;
@@ -124,7 +161,7 @@ function changed() {
 $("form").addEventListener("input", changed);
 $("reset").onclick = () => {
   if ($("letter").value.trim() && !confirm("Start over? This clears the letter you're writing.")) return;
-  $("form").reset(); setTheme("rose"); store.clear(); unsaved = false; $("done").hidden = true; hints(); $("to").focus();
+  $("form").reset(); setTheme("rose"); strokes = []; paintPad(); store.clear(); unsaved = false; $("done").hidden = true; hints(); $("to").focus();
 };
 
 function ready() {

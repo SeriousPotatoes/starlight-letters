@@ -4,6 +4,20 @@
 const $ = id => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* a drawing travels in the link as text: two characters per point on a 64 by 64 grid, "." between strokes */
+const Doodle = (() => {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  return {
+    encode: strokes => strokes.filter(s => s.length).map(s => s.map(([x, y]) => A[x] + A[y]).join("")).join("."),
+    decode: code => typeof code !== "string" ? [] : code.split(".").map(s => {
+      const pts = [];
+      for (let i = 0; i + 1 < s.length; i += 2) { const x = A.indexOf(s[i]), y = A.indexOf(s[i + 1]); if (x >= 0 && y >= 0) pts.push([x, y]); }
+      return pts;
+    }).filter(s => s.length)
+  };
+})();
+const SONGS = { clair: "clair-de-lune.mp3", gymno: "gymnopedie.mp3", nocturne: "nocturne.mp3" };
+
 const Letter = (() => {
   const R = Math.random, TAU = Math.PI * 2;
   let letter = null, session = 0;
@@ -73,6 +87,19 @@ const Letter = (() => {
       x.globalCompositeOperation = "destination-out"; x.lineWidth = 14; x.lineJoin = "round"; x.stroke(crown); x.fill(crown);
       x.globalCompositeOperation = "source-over"; x.fill(crown);
     }, .11, 5);
+    /* the sender's drawing, centred and scaled to fill the sky */
+    const sketch = strokes => {
+      const all = strokes.flat(); if (!all.length) return T.heart;
+      const xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+      const S = 320, k = 250 / Math.max(w, h), ox = (S - w * k) / 2, oy = (S - h * k) / 2, at = ([x, y]) => [ox + (x - x0) * k, oy + (y - y0) * k];
+      return drawn(S, S, x => {
+        x.lineWidth = 13; x.lineCap = x.lineJoin = "round";
+        for (const s of strokes) {
+          if (s.length === 1) { const [a, b] = at(s[0]); x.beginPath(); x.arc(a, b, 8, 0, 7); x.fill(); continue; }
+          x.beginPath(); s.forEach((p, i) => { const [a, b] = at(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke();
+        }
+      }, .13, 4);
+    };
     /* "I love you" keeps its second line; anything long is split in two near the middle */
     const lines = phrase => {
       if (/^i love you$/i.test(phrase)) return [["I love you", 170], ["with my whole heart", 130]];
@@ -138,6 +165,7 @@ const Letter = (() => {
         T.name = T.love = T.day = T.heart;
         const mine = session;
         const ready = Promise.race([document.fonts.load("700 150px Caveat"), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+        if (d.draw) T.drawing = sketch(Doodle.decode(d.draw));
         ready.then(() => { if (mine !== session) return; T.name = words([[d.to, 260]]); T.love = words(lines(phrase)); T.day = words([["happy", 170], ["birthday", 170]]); });
         resize(); wake();
       },
@@ -162,7 +190,11 @@ const Letter = (() => {
     for (const b of $("shapes").children) b.setAttribute("aria-pressed", b.dataset.id === id);
     sky?.shape(id); $("pop").hidden = true;
   }
-  const shapeList = () => letter.occasion === "birthday" ? [SHAPES[0], ["day", "today", "The stars wanted to say it too."], ...SHAPES.slice(1)] : SHAPES;
+  const shapeList = () => {
+    const list = letter.occasion === "birthday" ? [SHAPES[0], ["day", "today", "The stars wanted to say it too."], ...SHAPES.slice(1)] : [...SHAPES];
+    if (letter.draw && sky) list.splice(list.findIndex(s => s[0] === "heart") + 1, 0, ["drawing", letter.drawName || "something I drew", "I drew this myself, just for you."]);
+    return list;
+  };
 
   /* notes hidden in the stars */
   const SPOTS = [[16, 24], [83, 28], [14, 52], [86, 54], [50, 18]];
@@ -202,12 +234,13 @@ const Letter = (() => {
   }
   const chime = (notes, gap, vol) => { if (audio()) notes.forEach((n, i) => pluck(n, ac.currentTime + .02 + i * gap, vol * (1 - i / (notes.length * 1.6)))); };
   /* the song: Debussy's Clair de Lune on a real piano (a public-domain recording), faded in and out */
-  const song = new Audio("clair-de-lune.mp3"); song.loop = true; song.preload = "none"; song.volume = 0;
+  const song = new Audio(); song.loop = true; song.preload = "none"; song.volume = 0;
   const fadeTo = (v, ms, done) => {
     clearInterval(tune); const from = song.volume, t0 = performance.now();
     tune = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); song.volume = from + (v - from) * k; if (k >= 1) { clearInterval(tune); done?.(); } }, 50);
   };
   function music(on) {
+    if (on && !song.src) return;
     playing = on;
     $("music").textContent = on ? "pause our song" : "play our song"; $("music").setAttribute("aria-pressed", on);
     if (on) { song.play().then(() => fadeTo(.7, 3000), () => music(false)); }
@@ -472,6 +505,8 @@ const Letter = (() => {
   function stop() { session++; music(false); sky?.stop(); garden.clear(); falling = []; grown = false; clearTimeout(captionTimer); clearInterval(waitTimer); }
   function open(d, greeting, opts = {}) {
     stop(); letter = d; sealed(d, opts.preview);
+    const file = SONGS[d.song || "clair"]; if (file) { if (!song.src.endsWith(file)) song.src = file; } else song.removeAttribute("src");
+    $("music").hidden = !file;
     const birthday = d.occasion === "birthday", from = d.from || "someone who loves you";
     $("gateText").textContent = `${greeting}, ${d.to}`;
     $("gate").hidden = false; $("gate").classList.remove("gone");

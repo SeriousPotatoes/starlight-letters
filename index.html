@@ -47,7 +47,15 @@
       <label>Keep it sealed until<input id="opens" type="date"></label>
       <p class="hint">Sending it early? Before this day they'll see a countdown instead of the letter. It's a surprise, not a lock.</p>
     </details>
+    <details id="drawBox">
+      <summary>Draw something in the stars (optional)</summary>
+      <p class="hint">A heart, a doodle, your initials, anything. The bunny stars will gather into your drawing.</p>
+      <div class="pad"><canvas id="pad" width="320" height="320" role="img" aria-label="Drawing pad. Draw with your finger or mouse."></canvas><p class="padhint hand" id="padHint">draw here</p></div>
+      <div class="padacts"><button type="button" id="undo" class="quiet">undo</button><button type="button" id="clearPad" class="quiet">clear</button><span class="hint" id="padNote" aria-live="polite"></span></div>
+      <label>Call it<input id="drawName" maxlength="20" placeholder="something I drew"></label>
+    </details>
     <label>Flowers<select id="flowers"></select></label>
+    <label>Music<select id="song"></select></label>
     <label class="check"><input type="checkbox" id="cards" checked>Tarot reading (only good cards)</label>
     <fieldset><legend>Colors</legend><div id="themes" class="themes acts"></div></fieldset>
     <div class="acts">
